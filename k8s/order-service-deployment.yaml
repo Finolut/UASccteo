@@ -1,0 +1,75 @@
+# ==========================================================================
+# TokoKita — Order Service Deployment & Service
+# ==========================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: tokokita
+  labels:
+    app:     order-service
+    version: "1.0"
+    tier:    backend
+spec:
+  replicas: 3  # 3 replika untuk High Availability (odd number untuk quorum)
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app:     order-service
+        version: "1.0"
+    spec:
+      containers:
+        - name:  order-service
+          image: tokokita/order-service:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 4000
+              name:          http
+          env:
+            - name:  PORT
+              value: "4000"
+            - name:  DB_HOST
+              value: "postgres-primary.tokokita.svc.cluster.local"
+            - name:  DB_NAME
+              value: "tokokita_orders"
+          resources:
+            requests:
+              cpu:    "200m"
+              memory: "256Mi"
+            limits:
+              cpu:    "1000m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 15
+            periodSeconds:       10
+            failureThreshold:    3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 4000
+            initialDelaySeconds: 5
+            periodSeconds:       5
+            failureThreshold:    3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-service
+  namespace: tokokita
+  labels:
+    app: order-service
+spec:
+  selector:
+    app: order-service
+  ports:
+    - port:       4000
+      targetPort: 4000
+      protocol:   TCP
+      name:       http
+  type: ClusterIP

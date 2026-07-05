@@ -1,0 +1,108 @@
+# ==========================================================================
+# TokoKita — Horizontal Pod Autoscaler (HPA)
+# ==========================================================================
+# HPA secara otomatis menambah/mengurangi jumlah Pod berdasarkan metrik
+# penggunaan CPU dan memori. Ini adalah implementasi dari:
+#   - Performance Efficiency (AWS Well-Architected Pillar #4)
+#   - Cost Optimization       (AWS Well-Architected Pillar #5)
+#   - Sustainability          (AWS Well-Architected Pillar #6)
+#
+# Saat trafik melonjak → HPA scale UP (tambah Pod)
+# Saat trafik sepi     → HPA scale DOWN (kurangi Pod, hemat biaya)
+# ==========================================================================
+
+# --- HPA: API Gateway ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: api-gateway-hpa
+  namespace: tokokita
+  labels:
+    app: api-gateway
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind:       Deployment
+    name:       api-gateway
+  minReplicas: 2    # Minimal 2 untuk zero-downtime
+  maxReplicas: 10   # Maksimal 10 pod saat lonjakan trafik
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type:               Utilization
+          averageUtilization: 70  # Scale up jika CPU > 70%
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type:               Utilization
+          averageUtilization: 80  # Scale up jika Memory > 80%
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 60   # Tunggu 60 detik sebelum scale up lagi
+      policies:
+        - type:          Pods
+          value:         4             # Tambah maksimal 4 pod per menit
+          periodSeconds: 60
+    scaleDown:
+      stabilizationWindowSeconds: 300  # Tunggu 5 menit sebelum scale down (stabilitas)
+      policies:
+        - type:          Pods
+          value:         2             # Kurangi maksimal 2 pod per menit
+          periodSeconds: 60
+
+---
+# --- HPA: Order Service ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: order-service-hpa
+  namespace: tokokita
+  labels:
+    app: order-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind:       Deployment
+    name:       order-service
+  minReplicas: 2
+  maxReplicas: 12
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type:               Utilization
+          averageUtilization: 70
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300
+
+---
+# --- HPA: Catalog Service ---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: catalog-service-hpa
+  namespace: tokokita
+  labels:
+    app: catalog-service
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind:       Deployment
+    name:       catalog-service
+  minReplicas: 2
+  maxReplicas: 15   # Catalog service paling banyak di-hit → scale lebih tinggi
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type:               Utilization
+          averageUtilization: 65  # Ambang lebih rendah karena read-heavy workload
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 300

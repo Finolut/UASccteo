@@ -1,0 +1,13 @@
+# ==========================================================================
+# TokoKita — Kubernetes Namespace
+# ==========================================================================
+# Semua resource TokoKita di-isolasi dalam namespace 'tokokita'
+# untuk manajemen RBAC, Resource Quotas, dan Network Policies.
+# ==========================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: tokokita
+  labels:
+    app.kubernetes.io/name:    tokokita
+    app.kubernetes.io/part-of: tokokita-platform
